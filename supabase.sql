@@ -21,6 +21,7 @@ create table if not exists attempts (
   submitted_at bigint,
   reason text
 );
+create index if not exists attempts_status_deadline_idx on attempts(status, deadline);
 create table if not exists settings (key text primary key, v boolean not null);
 
 -- Lock everything: only the server (service_role key) can touch the data

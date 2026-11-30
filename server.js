@@ -10,7 +10,7 @@ const SECRET = E.JWT_SECRET || crypto.randomBytes(32).toString('hex');
 const GATE = E.GATE_PASSWORD || 'round1', ADMIN_CODE = E.ADMIN_PASSCODE || 'dhyan';
 const ROUND3_GATE = E.ROUND3_PASSWORD || 'round3';
 const ADMIN_EMAIL = (E.ADMIN_EMAIL || 'admin@event.local').toLowerCase(), ADMIN_PW = E.ADMIN_PASSWORD || 'Admin@2Dec';
-const DURATION = (+E.EXAM_MINUTES || 45) * 60000, GRACE = 15000, N = 25;
+const DURATION = (+E.EXAM_MINUTES || 45) * 60000, GRACE = 15000, N = 40;
 const REASONS = ['manual', 'timeout', 'tab-switch', 'window-blur', 'fullscreen-exit', 'page-leave', 'reload'];
 const h = s => crypto.createHash('sha256').update(String(s)).digest();
 const eq = (a, b) => crypto.timingSafeEqual(h(a), h(b));
@@ -79,14 +79,14 @@ app.post('/api/signup', lim(400), async (req, res) => {
   if (email === ADMIN_EMAIL) return res.status(400).json({ error: 'This email is reserved' });
   try {
     const id = await DB.addUser({ name, usn, email, pw: await bcrypt.hash(pw, 10) });
-    res.cookie('auth', sign({ uid: id, r: 'u' }, '8h'), ck(8 * 3600e3)); res.json({ ok: true });
+    res.cookie('auth', sign({ uid: id, r: 'u' }, '8h'), ck(8 * 3600e3)); res.json({ ok: true, user: { name, usn } });
   } catch (e) { if (e.code === '23505') return res.status(409).json({ error: 'Email or USN is already registered. Use Sign in.' }); throw e; }
 });
 app.post('/api/login', lim(400), async (req, res) => {
   const u = await DB.userByEmail(String(req.body.email || '').trim().toLowerCase());
   const ok = await bcrypt.compare(String(req.body.password || ''), u ? u.pw : '$2a$10$invalidinvalidinvalidinvalidinvalidinvalidinvalidinvali');
   if (!u || !ok) return res.status(401).json({ error: 'Invalid email or password' });
-  res.cookie('auth', sign({ uid: u.id, r: 'u' }, '8h'), ck(8 * 3600e3)); res.json({ ok: true });
+  res.cookie('auth', sign({ uid: u.id, r: 'u' }, '8h'), ck(8 * 3600e3)); res.json({ ok: true, user: { name: u.name, usn: u.usn } });
 });
 app.post('/api/admin/login', lim(10), (req, res) => {
   const { email = '', password = '', passcode = '' } = req.body;
@@ -107,24 +107,22 @@ async function finalize(a, answers, reason) {
   return DB.finish(a.id, { status: 'submitted', submitted_at: Math.min(Date.now(), a.deadline + GRACE), answers: clean, reason: r });
 }
 app.get('/api/status', needUser, async (req, res) => {
-  const a = await DB.attemptOf(req.uid);
+  const [a, open] = await Promise.all([DB.attemptOf(req.uid), isOpen()]);
   if (a && a.status === 'started') { await finalize(a, null, Date.now() > a.deadline ? 'timeout' : 'reload'); return res.json({ state: 'done' }); }
   if (a) return res.json({ state: 'done' });
-  res.json({ state: (await isOpen()) ? 'ready' : 'closed', minutes: DURATION / 60000, questions: N });
+  res.json({ state: open ? 'ready' : 'closed', minutes: DURATION / 60000, questions: N });
 });
 app.post('/api/start', needUser, async (req, res) => {
   if (!(await isOpen())) return res.status(403).json({ error: 'The test has not been opened yet. Please wait for the organisers.' });
-  const ex = await DB.attemptOf(req.uid);
-  if (ex) { if (ex.status === 'started') await finalize(ex, null, 'reload'); return res.json({ done: true }); }
   const deviceId = req.cookies.devid;
   if (!deviceId) return res.status(400).json({ error: 'Browser security setup failed. Refresh and try again.' });
-  const used = await DB.attemptByDevice(deviceId);
+  const [ex, used] = await Promise.all([DB.attemptOf(req.uid), DB.attemptByDevice(deviceId)]);
+  if (ex) { if (ex.status === 'started') await finalize(ex, null, 'reload'); return res.json({ done: true }); }
   if (used) {
     if (used.uid === req.uid) await finalize(used, null, 'reload');
     return res.status(403).json({ error: 'This browser has already been used for the test.' });
   }
-  const [c1, c2] = await Promise.all([1, 2].map(x => DB.countSet(x)));
-  const set = c1 === c2 ? crypto.randomInt(2) + 1 : c1 < c2 ? 1 : 2; // random, kept balanced
+  const set = crypto.randomInt(2) + 1;
   const order = shuffle(SETS[set].map((_, i) => i + 1)), now = Date.now();
   try {
     await DB.addAttempt({ uid: req.uid, device_id: req.cookies.devid, ip: req.ip, ua: (req.get('user-agent') || '').slice(0, 200), exam_set: set, q_order: order, answers: {}, status: 'started', started_at: now, deadline: now + DURATION });
@@ -222,15 +220,15 @@ app.get('/round3.html', (req, res) => {
 // ---------- Admin ----------
 app.get('/api/admin/results', needAdmin, async (req, res) => {
   const stale = await DB.expired(Date.now() - GRACE);
-  for (const a of stale) await finalize(a, null, 'timeout');
-  const [us, at] = await Promise.all([DB.allUsers(), DB.allAttempts()]);
+  await Promise.all(stale.map(a => finalize(a, null, 'timeout')));
+  const [us, at, open] = await Promise.all([DB.allUsers(), DB.allAttempts(), isOpen()]);
   const m = new Map(at.map(a => [a.uid, a]));
   const rows = us.map(u => {
     const a = m.get(u.id); let score = null;
     if (a && a.status === 'submitted') { score = 0; SETS[a.exam_set].forEach((q, i) => { if (a.answers[i + 1] === q.a) score++; }); }
     return { uid: u.id, name: u.name, usn: u.usn, email: u.email, set: a ? a.exam_set : null, status: a ? a.status : 'registered', score, answered: a ? Object.keys(a.answers).length : 0, reason: a ? a.reason || '' : '', secs: a && a.submitted_at ? Math.round((a.submitted_at - a.started_at) / 1000) : null, submittedAt: a ? a.submitted_at || null : null, ip: a ? a.ip : '' };
   });
-  res.json({ rows, open: await isOpen(), total: N });
+  res.json({ rows, open, total: N });
 });
 app.post('/api/admin/open', needAdmin, async (req, res) => {
   await DB.setOpen(!!req.body.open); res.json({ ok: true });

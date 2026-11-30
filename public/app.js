@@ -36,7 +36,11 @@ function authView(mode = 'signup') {
   <div class="foot"><span>${su ? 'Already registered?' : 'New here?'} <button id="sw" class="link">${su ? 'Sign in' : 'Sign up'}</button></span><button id="ad" class="adm">Admin</button></div></div>`);
   $('#sw').onclick = () => authView(su ? 'login' : 'signup'); $('#ad').onclick = adminLoginView;
   const go = busy($('#go'), async () => {
-    try { await api(su ? 'signup' : 'login', { name: su && $('#n').value, usn: su && $('#u').value, email: $('#e').value, password: $('#p').value }); boot(); }
+    try {
+      const d = await api(su ? 'signup' : 'login', { name: su && $('#n').value, usn: su && $('#u').value, email: $('#e').value, password: $('#p').value });
+      if (d.user) await userHome(d.user);
+      else boot();
+    }
     catch (e) { $('#err').textContent = e.message; }
   });
   $('#auth-form').onsubmit = e => { e.preventDefault(); go(); };
@@ -95,7 +99,7 @@ function runExam(d) {
     const q = qs[i];
     view(`<div class="exam"><div class="top"><div><b>Question ${i + 1}</b> / ${qs.length}<div class="mut" style="margin:0;font-size:.8rem"><span id="ct">${count()}</span> answered</div></div><div id="tm" class="timer">${fmt(left())}</div></div>
     <div class="bar"><i style="width:${(count() / qs.length) * 100}%"></i></div>
-    <div class="q"><div class="tag">${esc(q.sec)}</div><div class="qt">${esc(q.q)}</div>
+    <div class="q"><div class="tag">${esc(q.sec)}</div>${q.ref ? `<div class="qref">${esc(q.ref)}</div>` : ''}<div class="qt">${esc(q.q)}</div>
     ${q.o.map((o, k) => { const L = 'ABCD'[k]; return `<button class="opt ${ans[q.id] === L ? 'sel' : ''}" data-l="${L}"><b>${L}</b><span>${esc(o)}</span></button>`; }).join('')}</div>
     <div class="nav"><button id="pv" class="btn ghost" ${i ? '' : 'disabled'}>← Previous</button>${i < qs.length - 1 ? '<button id="nx" class="btn">Next →</button>' : '<button id="sb" class="btn">Submit test</button>'}</div>
     <div class="pal">${qs.map((x, k) => `<button data-k="${k}" class="${ans[x.id] ? 'done' : ''} ${k === i ? 'cur' : ''}">${k + 1}</button>`).join('')}</div>
@@ -136,8 +140,8 @@ const A = { rows: [], q: '', st: '', set: '', sort: 'score', dir: -1, open: true
 const R3 = { rows: [] };
 const REASON = { 'tab-switch': 'Switched tab', 'window-blur': 'Left window', 'fullscreen-exit': 'Exited fullscreen', 'page-leave': 'Left page', reload: 'Reloaded', timeout: 'Time up', manual: '' };
 async function adminView() {
-  const d = await api('admin/results'); A.rows = d.rows; A.open = d.open; A.total = d.total;
-  const r3 = await api('admin/round3-results'); R3.rows = r3.rows;
+  const [d, r3] = await Promise.all([api('admin/results'), api('admin/round3-results')]);
+  A.rows = d.rows; A.open = d.open; A.total = d.total; R3.rows = r3.rows;
   if (!$('#tb')) {
     view(`<div class="card xl"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><h1>Results dashboard</h1><p class="mut" style="margin:0">Live · scores calculated automatically from the answer key</p></div>
     <div class="tools" style="margin:0"><button id="op" class="btn sm"></button><button id="ex" class="btn sm ghost">⬇ CSV</button><button id="rf" class="btn sm ghost">Refresh</button><button id="lo" class="btn sm ghost">Sign out</button></div></div>
