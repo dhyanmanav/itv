@@ -9,6 +9,7 @@ const E = process.env, PORT = E.PORT || 3000, PROD = E.NODE_ENV === 'production'
 const SECRET = E.JWT_SECRET || crypto.randomBytes(32).toString('hex');
 const GATE = E.GATE_PASSWORD || 'round1', ADMIN_CODE = E.ADMIN_PASSCODE || 'dhyan';
 const ROUND3_GATE = E.ROUND3_PASSWORD || 'round3';
+const ROUND3_MAX_SCORE = 80;
 const ADMIN_EMAIL = (E.ADMIN_EMAIL || 'admin@event.local').toLowerCase(), ADMIN_PW = E.ADMIN_PASSWORD || 'Admin@2Dec';
 const DURATION = (+E.EXAM_MINUTES || 45) * 60000, GRACE = 15000, N = 40;
 const REASONS = ['manual', 'timeout', 'tab-switch', 'window-blur', 'fullscreen-exit', 'page-leave', 'reload'];
@@ -127,7 +128,7 @@ app.post('/api/start', needUser, async (req, res) => {
   try {
     await DB.addAttempt({ uid: req.uid, device_id: req.cookies.devid, ip: req.ip, ua: (req.get('user-agent') || '').slice(0, 200), exam_set: set, q_order: order, answers: {}, status: 'started', started_at: now, deadline: now + DURATION });
   } catch (e) { if (e.code === '23505') return res.status(403).json({ error: 'This browser or account has already been used for the test.' }); throw e; }
-  res.json({ now, deadline: now + DURATION, questions: order.map(id => { const q = SETS[set][id - 1]; return { id, q: q.q, o: q.o, sec: SECTIONS[sec(id - 1)] }; }) });
+  res.json({ now, deadline: now + DURATION, questions: order.map(id => { const q = SETS[set][id - 1]; return { id, q: q.q, o: q.o, sec: SECTIONS[sec(id - 1)], ref: q.ref }; }) });
 });
 app.post('/api/answer', needUser, async (req, res) => {
   const n = +req.body.qid, v = req.body.ans;
@@ -256,8 +257,8 @@ app.get('/api/admin/round3-results', needAdmin, async (req, res) => {
           }
         });
         if (scored) {
-          percent = Math.round(total / (scored * 10) * 100);
-          score = Math.round((percent / 100) * 80);
+          score = Math.round(total);
+          percent = Math.round(score / ROUND3_MAX_SCORE * 100);
           band = percent >= 75 ? 'Strong · Shortlist' : percent >= 50 ? 'Average · Borderline' : 'Needs improvement';
         }
       }

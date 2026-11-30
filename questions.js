@@ -3,8 +3,20 @@ const Q = (q, a, b, c, d, k, ref) => ({ q, o: [a, b, c, d], a: k, ...(ref ? { re
 const SECTIONS = ['Quantitative Aptitude', 'Logical Reasoning', 'Analytical & Problem-Solving'];
 const sec = i => (i < 8 ? 0 : i < 16 ? 1 : 2);
 
-const TABLE1 = 'Sales (thousands): A — Q1 120, Q2 150, Q3 180; B — Q1 100, Q2 130, Q3 170; C — Q1 140, Q2 160, Q3 200; D — Q1 90, Q2 120, Q3 150.';
-const TABLE2 = 'Sales (thousands): P — Q1 80, Q2 110, Q3 130; Q — Q1 100, Q2 120, Q3 160; R — Q1 120, Q2 140, Q3 150; S — Q1 90, Q2 120, Q3 140.';
+const TABLE1 = [
+  ['Branch', 'Quarter 1', 'Quarter 2', 'Quarter 3'],
+  ['A', '120', '150', '180'],
+  ['B', '100', '130', '170'],
+  ['C', '140', '160', '200'],
+  ['D', '90', '120', '150'],
+];
+const TABLE2 = [
+  ['Branch', 'Quarter 1', 'Quarter 2', 'Quarter 3'],
+  ['P', '80', '110', '130'],
+  ['Q', '100', '120', '160'],
+  ['R', '120', '140', '150'],
+  ['S', '90', '120', '140'],
+];
 
 const S1 = [
   Q('A sum of Rs. 7,500 is invested at 8% simple interest per annum for 2 years. What is the total amount?', 'Rs. 8,400', 'Rs. 8,600', 'Rs. 8,700', 'Rs. 8,900', 'C'),

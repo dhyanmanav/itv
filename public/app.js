@@ -1,6 +1,11 @@
 const $ = s => document.querySelector(s), app = $('#app');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const view = html => { app.innerHTML = html; };
+function referenceTable(rows) {
+  if (!Array.isArray(rows) || rows.length < 2) return '';
+  const [headers, ...data] = rows;
+  return `<div class="qref"><div class="qref-title">Sales figures in thousands</div><div class="qref-scroll"><table class="qref-table"><thead><tr>${headers.map(cell => `<th scope="col">${esc(cell)}</th>`).join('')}</tr></thead><tbody>${data.map(row => `<tr><th scope="row">${esc(row[0])}</th>${row.slice(1).map(cell => `<td>${esc(cell)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`;
+}
 async function api(p, body) {
   const r = await fetch('/api/' + p, { method: body ? 'POST' : 'GET', headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
   let d = {}; try { d = await r.json(); } catch { }
@@ -99,7 +104,7 @@ function runExam(d) {
     const q = qs[i];
     view(`<div class="exam"><div class="top"><div><b>Question ${i + 1}</b> / ${qs.length}<div class="mut" style="margin:0;font-size:.8rem"><span id="ct">${count()}</span> answered</div></div><div id="tm" class="timer">${fmt(left())}</div></div>
     <div class="bar"><i style="width:${(count() / qs.length) * 100}%"></i></div>
-    <div class="q"><div class="tag">${esc(q.sec)}</div>${q.ref ? `<div class="qref">${esc(q.ref)}</div>` : ''}<div class="qt">${esc(q.q)}</div>
+    <div class="q"><div class="tag">${esc(q.sec)}</div>${q.ref ? referenceTable(q.ref) : ''}<div class="qt">${esc(q.q)}</div>
     ${q.o.map((o, k) => { const L = 'ABCD'[k]; return `<button class="opt ${ans[q.id] === L ? 'sel' : ''}" data-l="${L}"><b>${L}</b><span>${esc(o)}</span></button>`; }).join('')}</div>
     <div class="nav"><button id="pv" class="btn ghost" ${i ? '' : 'disabled'}>← Previous</button>${i < qs.length - 1 ? '<button id="nx" class="btn">Next →</button>' : '<button id="sb" class="btn">Submit test</button>'}</div>
     <div class="pal">${qs.map((x, k) => `<button data-k="${k}" class="${ans[x.id] ? 'done' : ''} ${k === i ? 'cur' : ''}">${k + 1}</button>`).join('')}</div>
