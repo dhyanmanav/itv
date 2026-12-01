@@ -54,7 +54,7 @@ const PASS_STRONG=75,PASS_OK=50;
 const $=s=>document.querySelector(s),app=$("#app");
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const S={st:"intro",i:0,res:[],name:"",ai:true,tabs:0,d:null,listening:false,base:"",mute:false,deadline:0,tick:null,q0:0};
-let round3Over=false,round3Armed=false,violationSubmitted=false;
+let round3Over=false,round3Armed=false;
 function round3Violation(reason){
  if(round3Over||!round3Armed||S.st!=="ask")return;
  round3Over=true; round3Armed=false; clearInterval(S.tick);
@@ -67,16 +67,13 @@ function round3Violation(reason){
  if(a)a.disabled=true;
  if(text)fetch("/api/round3/answer",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({question:S.i+1,answer:text,result:{auto_submitted:true,reason}})}).catch(()=>{});
  fetch("/api/round3/submit",{method:"POST",keepalive:true,headers:{"Content-Type":"application/json"},body:JSON.stringify({tabSwitches:S.tabs,report:{candidate:S.name,submitted_by_violation:true,reason,tab_switches:S.tabs,answers:{...S.res.map(r=>r)}}})}).catch(()=>{});
- if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
  S.st="report";dots();
  app.innerHTML=`<div class="card" style="text-align:center"><div class="tick">✅</div><h1>Interview auto-submitted</h1><p class="mu">The interview ended because you switched tabs or left the interview window.</p><button class="pri" id="close">Close interview</button></div>`;
  $("#close").onclick=()=>{window.location.href="/"};
 }
 document.addEventListener("visibilitychange",()=>{if(document.hidden)round3Violation("tab-switch")});
-window.addEventListener("blur",()=>round3Violation("window-blur"));
 window.addEventListener("pagehide",()=>round3Violation("page-leave"));
 window.addEventListener("beforeunload",e=>{if(!round3Over&&S.st==="ask"){e.preventDefault();e.returnValue="";round3Violation("page-leave")}});
-document.addEventListener("fullscreenchange",()=>{if(round3Armed&&!document.fullscreenElement)round3Violation("fullscreen-exit")});
 ["contextmenu","copy","cut","paste","dragstart","selectstart"].forEach(eventName=>document.addEventListener(eventName,e=>e.preventDefault()));
 document.addEventListener("keydown",e=>{
  const k=e.key.toLowerCase();
@@ -90,23 +87,20 @@ function intro(){S.st="intro";dots();app.innerHTML=`<div class="card"><span clas
 <ul class="rules"><li>Answer by <b>voice (🎙)</b> or typing. You can mix both.</li><li>The timer starts the moment a question appears. When it hits zero your answer is <b>locked and submitted automatically</b>.</li><li>You can submit early. No going back to earlier questions.</li><li>Switching tabs is tracked for the organisers.</li></ul>
 <label class="sm mu">Your name / roll no.</label><input id="nm" placeholder="e.g. Dhyan · 1GA22CS001" maxlength="60" autocomplete="off">
 <label class="sm mu">USN / Roll number</label><input id="r3usn" placeholder="USN / Roll number" maxlength="20" autocomplete="off" autocapitalize="characters">
-<label class="sm mu">Round 3 password</label><input id="r3p" type="password" placeholder="Round 3 password" maxlength="60" autocomplete="off">
 <div class="bar"><span class="sp"></span><button class="pri" id="go">Start interview →</button></div></div>`;
 $("#go").onclick=start;$("#nm").onkeydown=e=>{if(e.key==="Enter")start()}}
 
 async function start(){S.name=$("#nm").value.trim()||"Candidate";S.i=0;S.res=[];S.tabs=0;S.ai=true;
  try{
-  const gate=await fetch("/api/round3/gate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:$("#r3p").value})});
-  if(!gate.ok)throw new Error("Round 3 password required");
   const usn=$("#r3usn").value.trim();
   if(S.name.length<2||!usn){alert("Enter your name and USN / roll number.");return}
   const registered=await fetch("/api/round3/register",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:S.name,usn})});
   if(!registered.ok){const d=await registered.json();throw new Error(d.error||"Registration failed")}
   const s=await fetch("/api/round3/status",{cache:"no-store"});
-  if(s.status===401)throw new Error("Round 3 access denied");
+  if(!s.ok)throw new Error("Unable to check Round 3 status");
   const st=await s.json();if(st.state==="done"){alert("You have already submitted Round 3.");intro();return}
-  await fetch("/api/round3/start",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
-  try{await document.documentElement.requestFullscreen()}catch(e){}
+  const started=await fetch("/api/round3/start",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
+  if(!started.ok)throw new Error("Unable to start Round 3");
  }catch(e){alert(e.message||"Unable to open Round 3");intro();return}
  try{window.speechSynthesis&&speechSynthesis.speak(new SpeechSynthesisUtterance(""))}catch(e){}
  initDictation();

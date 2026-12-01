@@ -8,7 +8,6 @@ const { SETS, SECTIONS, sec } = require('./questions');
 const E = process.env, PORT = E.PORT || 3000, PROD = E.NODE_ENV === 'production';
 const SECRET = E.JWT_SECRET || crypto.randomBytes(32).toString('hex');
 const GATE = E.GATE_PASSWORD || 'round1', ADMIN_CODE = E.ADMIN_PASSCODE || 'dhyan';
-const ROUND3_GATE = E.ROUND3_PASSWORD || 'round3';
 const ROUND3_MAX_SCORE = 80;
 const ADMIN_EMAIL = (E.ADMIN_EMAIL || 'admin@event.local').toLowerCase(), ADMIN_PW = E.ADMIN_PASSWORD || 'Admin@2Dec';
 const DURATION = (+E.EXAM_MINUTES || 45) * 60000, GRACE = 15000, N = 40;
@@ -55,6 +54,7 @@ app.post('/api/gate', lim(200), (req, res) => {
   res.json({ ok: true });
 });
 app.use('/api', (req, res, next) => {
+  if (req.path.startsWith('/round3/')) return next();
   if (!ver(req.cookies.gate)) return res.status(401).json({ error: 'gate' });
   if (!req.cookies.devid) res.cookie('devid', crypto.randomUUID(), ck(365 * 864e5));
   next();
@@ -142,15 +142,9 @@ app.post('/api/submit', needUser, async (req, res) => {
   res.json({ ok: true }); // never reveals score
 });
 
-// ---------- Round 3: gated AI interview ----------
-app.post('/api/round3/gate', lim(100), (req, res) => {
-  if (!eq(req.body.password || '', ROUND3_GATE)) return res.status(401).json({ error: 'Wrong Round 3 password' });
-  res.cookie('round3_gate', sign({ r3: 1 }, '12h'), ck(12 * 3600e3));
-  res.json({ ok: true });
-});
+// ---------- Round 3: registered AI interview ----------
 const round3Candidate = req => ver(req.cookies.round3_candidate);
 app.post('/api/round3/register', lim(100), async (req, res) => {
-  if (!ver(req.cookies.round3_gate)) return res.status(401).json({ error: 'round3_gate' });
   const name = String(req.body.name || '').trim();
   const usn = String(req.body.usn || '').trim().toUpperCase();
   if (name.length < 2 || name.length > 80) return res.status(400).json({ error: 'Enter your name' });
@@ -167,7 +161,6 @@ app.post('/api/round3/register', lim(100), async (req, res) => {
   res.json({ ok: true });
 });
 app.get('/api/round3/status', async (req, res) => {
-  if (!ver(req.cookies.round3_gate)) return res.status(401).json({ error: 'round3_gate' });
   const candidate = round3Candidate(req);
   if (!candidate) return res.status(401).json({ error: 'round3_candidate' });
   const a = await DB.round3StandaloneAttemptOf(candidate.candidate_id);
@@ -175,7 +168,6 @@ app.get('/api/round3/status', async (req, res) => {
   res.json({ state: 'ready', questions: 8 });
 });
 app.post('/api/round3/start', async (req, res) => {
-  if (!ver(req.cookies.round3_gate)) return res.status(401).json({ error: 'round3_gate' });
   const candidate = round3Candidate(req);
   if (!candidate) return res.status(401).json({ error: 'round3_candidate' });
   const existing = await DB.round3StandaloneAttemptOf(candidate.candidate_id);
@@ -188,7 +180,6 @@ app.post('/api/round3/start', async (req, res) => {
   res.json({ started: true, deadline: now + (8 * 120000), question_seconds: 120 });
 });
 app.post('/api/round3/answer', async (req, res) => {
-  if (!ver(req.cookies.round3_gate)) return res.status(401).json({ error: 'round3_gate' });
   const candidate = round3Candidate(req); if (!candidate) return res.status(401).json({ error: 'round3_candidate' });
   const question = +req.body.question;
   if (!Number.isInteger(question) || question < 1 || question > 8) return res.status(400).json({ error: 'Invalid question' });
@@ -196,13 +187,11 @@ app.post('/api/round3/answer', async (req, res) => {
   res.json({ ok: true });
 });
 app.post('/api/round3/tab', async (req, res) => {
-  if (!ver(req.cookies.round3_gate)) return res.status(401).json({ error: 'round3_gate' });
   const candidate = round3Candidate(req); if (!candidate) return res.status(401).json({ error: 'round3_candidate' });
   await DB.incrementRound3StandaloneTabs(candidate.candidate_id);
   res.json({ ok: true });
 });
 app.post('/api/round3/submit', async (req, res) => {
-  if (!ver(req.cookies.round3_gate)) return res.status(401).json({ error: 'round3_gate' });
   const candidate = round3Candidate(req); if (!candidate) return res.status(401).json({ error: 'round3_candidate' });
   await DB.finishRound3Standalone(candidate.candidate_id, {
     status: 'submitted', submitted_at: Date.now(),
