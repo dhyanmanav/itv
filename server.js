@@ -10,7 +10,7 @@ const SECRET = E.JWT_SECRET || crypto.randomBytes(32).toString('hex');
 const GATE = E.GATE_PASSWORD || 'round1', ADMIN_CODE = E.ADMIN_PASSCODE || 'dhyan';
 const ROUND3_MAX_SCORE = 80;
 const ADMIN_EMAIL = (E.ADMIN_EMAIL || 'admin@event.local').toLowerCase(), ADMIN_PW = E.ADMIN_PASSWORD || 'Admin@2Dec';
-const DURATION = (+E.EXAM_MINUTES || 45) * 60000, GRACE = 15000, N = 40;
+const DURATION = 45 * 60000, GRACE = 15000, N = 40;
 const REASONS = ['manual', 'timeout', 'tab-switch', 'window-blur', 'fullscreen-exit', 'page-leave', 'reload'];
 const h = s => crypto.createHash('sha256').update(String(s)).digest();
 const eq = (a, b) => crypto.timingSafeEqual(h(a), h(b));
