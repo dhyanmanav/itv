@@ -39,14 +39,14 @@ details{margin-top:8px}summary{cursor:pointer;color:var(--mu);font-size:.88rem}b
 <script>
 /* ===== 1. QUESTION BANK — edit freely (time in seconds, kp = ideal key points the AI checks against) ===== */
 const QUESTIONS=[
-{cat:"Introduction",time:120,q:"Tell me about yourself — your background, your strongest skills, and what you’re aiming for.",kp:["education or field of study","strengths supported by evidence","project, internship, or relevant experience","career goal"]},
-{cat:"Project",time:120,q:"Pick a project, assignment, or activity you’re proud of. What goal did it address, what was your contribution, what tools or methods did you use, and what was the result?",kp:["goal or problem addressed","own contribution","tools or methods and rationale","outcome or impact"]},
-{cat:"Problem solving",time:120,q:"Describe a challenging problem in your studies, work, or an activity. How did you investigate it, resolve it, and what did you learn?",kp:["specific challenge and context","systematic investigation or reasoning","solution and outcome","lesson learned"]},
-{cat:"Learning agility",time:120,q:"Tell me about a time you had to learn a new concept or method to complete a task. How did you learn it and apply it?",kp:["specific learning need","resources or learning approach","application to the task","outcome or reflection"]},
-{cat:"Critical thinking",time:120,q:"How would you check whether a result or conclusion is reliable before sharing it?",kp:["check the source and method","verify evidence using another method or source","consider assumptions, limitations, or alternatives","communicate the conclusion and uncertainty"]},
-{cat:"Teamwork",time:120,q:"Tell me about a time you disagreed with a teammate. How was it resolved?",kp:["specific situation","listened and communicated","compromise or data-driven decision","result"]},
-{cat:"Situational",time:120,q:"You have two days left, an important project deliverable is not ready, and one teammate is unresponsive. What do you do?",kp:["prioritise and scope down","reach out to teammate","redistribute work","communicate with mentor or stakeholders"]},
-{cat:"HR",time:120,q:"Why should we pick you over other candidates?",kp:["relevant skills","evidence or achievements","learning attitude","fit with the role or team"]}
+{cat:"Introduction",time:180,q:"Tell me about yourself — your background, your strongest skills, and what you’re aiming for.",kp:["education or field of study","strengths supported by evidence","project, internship, or relevant experience","career goal"]},
+{cat:"Project",time:180,q:"Pick a project, assignment, or activity you’re proud of. What goal did it address, what was your contribution, what tools or methods did you use, and what was the result?",kp:["goal or problem addressed","own contribution","tools or methods and rationale","outcome or impact"]},
+{cat:"Problem solving",time:180,q:"Describe a challenging problem in your studies, work, or an activity. How did you investigate it, resolve it, and what did you learn?",kp:["specific challenge and context","systematic investigation or reasoning","solution and outcome","lesson learned"]},
+{cat:"Learning agility",time:180,q:"Tell me about a time you had to learn a new concept or method to complete a task. How did you learn it and apply it?",kp:["specific learning need","resources or learning approach","application to the task","outcome or reflection"]},
+{cat:"Critical thinking",time:180,q:"How would you check whether a result or conclusion is reliable before sharing it?",kp:["check the source and method","verify evidence using another method or source","consider assumptions, limitations, or alternatives","communicate the conclusion and uncertainty"]},
+{cat:"Teamwork",time:180,q:"Tell me about a time you disagreed with a teammate. How was it resolved?",kp:["specific situation","listened and communicated","compromise or data-driven decision","result"]},
+{cat:"Situational",time:180,q:"You have two days left, an important project deliverable is not ready, and one teammate is unresponsive. What do you do?",kp:["prioritise and scope down","reach out to teammate","redistribute work","communicate with mentor or stakeholders"]},
+{cat:"HR",time:180,q:"Why should we pick you over other candidates?",kp:["relevant skills","evidence or achievements","learning attitude","fit with the role or team"]}
 ];
 const PASS_STRONG=75,PASS_OK=50;
 
@@ -83,7 +83,7 @@ const clamp=(n,a,b)=>Math.max(a,Math.min(b,Math.round(+n)||0));
 function dots(){$("#dots").innerHTML=QUESTIONS.map((_,i)=>`<i class="${i<S.i||S.st==="report"?"done":i===S.i&&S.st==="ask"?"on":""}"></i>`).join("")}
 
 function intro(){S.st="intro";dots();app.innerHTML=`<div class="card"><span class="pill">AI Interview Screening</span><h1>Round 3 · Bot Interview</h1>
-<p class="mu">${QUESTIONS.length} questions · 120 seconds each · each answer is scored out of 10: relevance and accuracy (4), supporting evidence and reasoning (3), and clarity (3). All questions are equally weighted for a total of 80 points.</p>
+<p class="mu">${QUESTIONS.length} questions · ${QUESTIONS[0].time} seconds each · each answer is scored out of 10: relevance and accuracy (4), supporting evidence and reasoning (3), and clarity (3). All questions are equally weighted for a total of 80 points.</p>
 <ul class="rules"><li>Answer by <b>voice (🎙)</b> or typing. You can mix both.</li><li>The timer starts the moment a question appears. When it hits zero your answer is <b>locked and submitted automatically</b>.</li><li>You can submit early. No going back to earlier questions.</li><li>Switching tabs is tracked for the organisers.</li></ul>
 <label class="sm mu">Your name / roll no.</label><input id="nm" placeholder="e.g. Dhyan · 1GA22CS001" maxlength="60" autocomplete="off">
 <label class="sm mu">USN / Roll number</label><input id="r3usn" placeholder="USN / Roll number" maxlength="20" autocomplete="off" autocapitalize="characters">

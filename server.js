@@ -143,6 +143,8 @@ app.post('/api/submit', needUser, async (req, res) => {
 });
 
 // ---------- Round 3: registered AI interview ----------
+const ROUND3_QUESTION_COUNT = 8;
+const ROUND3_QUESTION_SECONDS = 180;
 const round3Candidate = req => ver(req.cookies.round3_candidate);
 app.post('/api/round3/register', lim(100), async (req, res) => {
   const name = String(req.body.name || '').trim();
@@ -165,24 +167,31 @@ app.get('/api/round3/status', async (req, res) => {
   if (!candidate) return res.status(401).json({ error: 'round3_candidate' });
   const a = await DB.round3StandaloneAttemptOf(candidate.candidate_id);
   if (a) return res.json({ state: a.status === 'submitted' ? 'done' : 'started', attempt: a.status === 'submitted' ? { submitted_at: a.submitted_at } : null });
-  res.json({ state: 'ready', questions: 8 });
+  res.json({ state: 'ready', questions: ROUND3_QUESTION_COUNT });
 });
 app.post('/api/round3/start', async (req, res) => {
   const candidate = round3Candidate(req);
   if (!candidate) return res.status(401).json({ error: 'round3_candidate' });
   const existing = await DB.round3StandaloneAttemptOf(candidate.candidate_id);
-  if (existing) return res.json(existing.status === 'submitted' ? { done: true } : { started: true, deadline: existing.deadline });
+  if (existing) return res.json(existing.status === 'submitted' ? { done: true } : {
+    started: true, deadline: existing.deadline, question_seconds: ROUND3_QUESTION_SECONDS
+  });
   const now = Date.now();
   await DB.addRound3StandaloneAttempt({
-    candidate_id: candidate.candidate_id, status: 'started', started_at: now, deadline: now + (8 * 120000),
+    candidate_id: candidate.candidate_id, status: 'started', started_at: now,
+    deadline: now + (ROUND3_QUESTION_COUNT * ROUND3_QUESTION_SECONDS * 1000),
     answers: {}, ip: req.ip, ua: (req.get('user-agent') || '').slice(0, 200)
   });
-  res.json({ started: true, deadline: now + (8 * 120000), question_seconds: 120 });
+  res.json({
+    started: true,
+    deadline: now + (ROUND3_QUESTION_COUNT * ROUND3_QUESTION_SECONDS * 1000),
+    question_seconds: ROUND3_QUESTION_SECONDS
+  });
 });
 app.post('/api/round3/answer', async (req, res) => {
   const candidate = round3Candidate(req); if (!candidate) return res.status(401).json({ error: 'round3_candidate' });
   const question = +req.body.question;
-  if (!Number.isInteger(question) || question < 1 || question > 8) return res.status(400).json({ error: 'Invalid question' });
+  if (!Number.isInteger(question) || question < 1 || question > ROUND3_QUESTION_COUNT) return res.status(400).json({ error: 'Invalid question' });
   await DB.updateRound3StandaloneAnswer(candidate.candidate_id, question, req.body.answer, req.body.result || null);
   res.json({ ok: true });
 });
